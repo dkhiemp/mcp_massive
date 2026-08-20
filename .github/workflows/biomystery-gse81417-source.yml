@@ -1,0 +1,51 @@
+name: Temporary GSE81417 Source Verification
+
+on:
+  pull_request:
+    branches:
+      - master
+    paths:
+      - '.github/workflows/biomystery-gse81417-source.yml'
+      - 'biomystery/gse81417_fetch.py'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  verify-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out PR head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          fetch-depth: 0
+
+      - name: Report runtime
+        run: |
+          python --version
+          uname -a
+          df -h
+
+      - name: Download and inspect approved-host source
+        run: python biomystery/gse81417_fetch.py
+
+      - name: Show audit result
+        run: |
+          cat biomystery/out_gse81417/source_verification.md
+          cat biomystery/out_gse81417/source_status.json
+
+      - name: Commit compact verification outputs to the execution branch
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add biomystery/out_gse81417
+          if git diff --cached --quiet; then
+            echo "No output changes to commit"
+            exit 0
+          fi
+          git commit -m "Record GSE81417 source verification output"
+          git push origin HEAD:${{ github.event.pull_request.head.ref || github.ref_name }}
